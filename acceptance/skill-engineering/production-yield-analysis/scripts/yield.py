@@ -18,7 +18,7 @@ def analyze(data):
     if start >= end or not data['sourceVersion']:
         raise ValueError('invalid_report_range')
     totals = {}
-    seen_batches = set()
+    seen_batches = {}
     for row in data['rows']:
         inspected, qualified = row['inspected'], row['qualified']
         if (type(inspected) is not int or type(qualified) is not int or
@@ -28,9 +28,12 @@ def analyze(data):
         if not start <= at < end:
             continue
         batch_key = (row['plant'], row['batchId'])
+        inspection_fact = (str(at), inspected, qualified)
         if batch_key in seen_batches:
+            if seen_batches[batch_key] != inspection_fact:
+                raise ValueError('invalid_inspection')
             continue
-        seen_batches.add(batch_key)
+        seen_batches[batch_key] = inspection_fact
         counts = totals.setdefault(row['plant'], [0, 0])
         counts[0] += qualified
         counts[1] += inspected
