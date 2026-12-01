@@ -28,7 +28,7 @@ def analyze(data):
         if not start <= at < end:
             continue
         batch_key = (row['plant'], row['batchId'])
-        inspection_fact = (str(at), inspected, qualified)
+        inspection_fact = (at.astimezone(ZoneInfo('UTC')).isoformat(), inspected, qualified)
         if batch_key in seen_batches:
             if seen_batches[batch_key] != inspection_fact:
                 raise ValueError('invalid_inspection')
