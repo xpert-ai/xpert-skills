@@ -131,14 +131,14 @@ Return `changed=false`, `terminal=false`, and `wait_again` after an unchanged ti
 
 ## Assistant execution rule
 
-Put the loop instruction in the dedicated Assistant template:
+Use this bounded loop while observation remains authorized and available:
 
 1. Call `submit` once per user message.
 2. Do not end the turn after a successful non-terminal submit.
 3. Call `wait_request` immediately with the exact returned `requestId` and `cursor`.
 4. When `terminal=false`, pass the new cursor to the next `wait_request`.
 5. Continue when `changed=false`; never replace the loop with tight `get_request` calls.
-6. Stop only when `terminal=true`.
+6. End normal waiting when `terminal=true`; on denied or unavailable observation, return the failure for an Agent decision instead of forcing another wait. Propagate Agent cancellation and runtime termination.
 7. Reply with one or two user-facing sentences; do not expose identifiers, cursors, JSON, paths, or logs.
 
 Keep `get_request` available for later manual status questions and recovery after an interrupted Agent execution.
@@ -161,8 +161,10 @@ Keep the existing background mode as the default for historical rows and other e
 - Persist terminal business state before returning it to the Agent.
 - Convert final queue dispatch/monitor failures and stale jobs into durable item failures during reconciliation.
 - Make submission and terminal updates idempotent so retries do not create duplicate runs or duplicate replies.
+- Keep a wait failure separate from the underlying job's outcome. Follow [operation failure boundaries](agent-prompt-tool-orchestration.md#operation-failures-and-execution-lifecycle); an observation timeout alone must not mark business work failed.
+- Background monitors still enforce live authority and bounded waits. If failure ends a suspended tool's wait, deliver that failure durably through the owning continuation and original tool-call identity. Distinguish failure wake-up from human confirmation; neither replay prior operations nor emit duplicate results.
 - On Agent cancellation, remove timers/listeners promptly; do not cancel durable business work unless cancellation is an explicit user operation.
-- Accept that process restart, model interruption, or connector loss can end the polling turn. The durable job must continue, and a later `get_request` call must recover its status.
+- Process restart, model interruption or connector loss can end the polling turn. Durable work follows its own authorization and cancellation policy; a later authorized `get_request` call recovers its status.
 - Record enough stable failure information for a compact user summary, but keep detailed diagnostics in server observability.
 
 ## Validation
@@ -178,7 +180,7 @@ Test at least:
 7. queue reconciliation runs only at entry and timeout, not every check
 8. `agent_poll` suppresses background summary delivery while the default mode remains compatible
 9. submit returns the initial cursor and the tool schema stays strict and small
-10. the Assistant loops until terminal and produces only one concise final response
+10. normal waiting reaches terminal with one final response; observation denial/failure permits an explanation, and suspended failures are delivered once without false confirmation or replay
 
 Before choosing concrete values, verify the host Agent recursion limit, total execution timeout, connector idle timeout, and expected worst-case job duration. Keep enough margin for database queries and the final model response.
 

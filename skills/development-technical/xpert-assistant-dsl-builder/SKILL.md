@@ -78,6 +78,8 @@ For Agent-led role delegation and recovery, read [Agent, Prompt, and Tool-Owned 
 
 Give every Agent one bounded responsibility. Add a child Agent only when it needs an isolated prompt, context, capability boundary, lifecycle, or reusable runtime entrypoint. Enforce authority with direct graph connections and tool exposure rather than prompts alone.
 
+Templates must allow the Agent to explain tool failures, request help or finish with unfinished work stated. Do not require indefinite retries or make successful tool use a prerequisite for replying.
+
 For each child Agent:
 
 1. Add a stable `agent` node.

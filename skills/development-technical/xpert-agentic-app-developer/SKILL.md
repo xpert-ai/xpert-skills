@@ -19,6 +19,8 @@ For platform Project Pipelines, read [Project Pipelines](references/project-pipe
 
 For Agent-led task sequencing outside platform Project Pipelines or repeated external-role execution, read [Agent, Prompt, and Tool-Owned State](../xpert-plugin-development/references/agent-prompt-tool-orchestration.md). Put task transitions and execution/permission checks in explicit business tools; keep mutable task state and retry policy out of middleware hooks and reusable closures.
 
+When reviewing additions or changes involving `wrapModelCall`, `wrapToolCall`, `afterAgent`, or `beforeAgent`, apply the [required hook review](../xpert-plugin-development/references/agent-prompt-tool-orchestration.md#required-hook-review) and explicitly report the necessity assessment to the user.
+
 ## Golden Principle: Review Files Over 1,000 Lines
 
 Treat 1,000 lines as an architecture-review threshold for maintained source files. When a code file exceeds 1,000 lines, pause before adding more behavior and assess whether it combines multiple responsibilities. Split coherent responsibilities into focused files when clear boundaries exist, while preserving explicit ownership, stable public contracts, and test coverage. Do not mechanically fragment a cohesive file merely to satisfy the line count.
@@ -32,7 +34,7 @@ Treat 1,000 lines as an architecture-review threshold for maintained source file
 5. When the plugin should appear as a visually presented App in Xpert Explore and support host-governed setup of a dedicated Workspace, optional Knowledge bases, and a published Assistant, read [Plugin Application `appConfig`](references/plugin-application-app-config.md) and declare a typed `appConfig` linked to exactly one same-plugin Assistant template. For marketplace artwork or card changes, follow its [card and cover design contract](references/plugin-application-app-config.md#marketplace-card-and-cover-design): matching 16:9 proportions, full-bleed cover, crop-safe composition, and progressively disclosed gray glass information layer.
 6. Register the server module, entities, services, middleware, and view provider.
 7. Expose business actions as Agent middleware tools with strict schemas and explicit prerequisites. For Agent-led workflows, minimize injected procedural prompts: provide clear business rules, consistent scope and current tool feedback, leaving strategy and recovery to the Agent. Read [Agent, Prompt, and Tool-Owned State](../xpert-plugin-development/references/agent-prompt-tool-orchestration.md). Before finalizing any tool input schema, read [references/agent-tool-parameter-design.md](references/agent-tool-parameter-design.md): the model supplies judgments only — call-level context appears once, server-recoverable data is never an input, array-element required fields must vary per element, and the model's natural payload shape must pass validation on the first try.
-8. For platform-managed pipelines, follow [Project Pipelines](references/project-pipelines.md). For standalone specialist execution outside those pipelines, read [Assistant Task orchestration](references/assistant-task-orchestration.md); when durable background work must keep the current Agent conversation turn alive because proactive completion delivery is unavailable, read [long-running tasks](references/agent-long-running-tasks.md).
+8. For platform-managed pipelines, follow [Project Pipelines](references/project-pipelines.md). For standalone specialist execution outside those pipelines, read [Assistant Task orchestration](references/assistant-task-orchestration.md); when durable background work must keep the current Agent conversation turn alive because proactive completion delivery is unavailable, read [long-running tasks](../xpert-plugin-development/references/agent-long-running-tasks.md).
 9. Persist reviewable business data with evidence, confidence, status, and failure state. Read [Database Access and Transaction Boundaries](../xpert-plugin-development/references/database-access-and-transactions.md): use scoped ORM operations and verified platform atomic capabilities; do not introduce plugin-managed transactions or hold a transaction across external/platform calls. Preserve existing atomic invariants during migration.
 10. Add a Workbench or extension view for human review and operational actions. For Assistant Profile tabs and contextual decisions, read [references/assistant-profile-views.md](references/assistant-profile-views.md).
 11. When the app publishes previews or share links, read [references/artifact-share-links.md](references/artifact-share-links.md) and use the platform Artifacts and Workspace Files capabilities.
@@ -215,7 +217,7 @@ Every plugin entity must support tenant and organization isolation. Add nullable
 
 ## Agent Middleware Tools
 
-Expose business actions through middleware tools. Keep each tool narrow, explicit and restartable. State prerequisites and outcomes; in Agent-led workflows the Agent chooses the applicable calls.
+Expose business actions through middleware tools. Keep each tool narrow and explicit. State prerequisites, effects and recovery options; follow [operation failure boundaries](../xpert-plugin-development/references/agent-prompt-tool-orchestration.md#operation-failures-and-execution-lifecycle) so the Agent can choose its next action or explain a failure.
 
 When creating, changing, or reviewing model-visible middleware tools, also use the Xpert Plugin Development skill and read [its Tool Contract Design reference](../xpert-plugin-development/references/tool-contract-design.md). Treat that document as the canonical detailed contract for schemas, DTOs, pagination, authorization, localized ChatKit titles, Tool/Middleware icon inheritance, `changeSummary`, event payload filtering, and tests.
 
@@ -231,9 +233,9 @@ Tool design rules:
 
 - Use zod schemas and precise field descriptions.
 - Set `verboseParsingErrors: true` on every LangChain structured tool configuration so schema failures include actionable Zod or JSON Schema details that the Agent can use to correct its next call instead of receiving only `Received tool input did not match expected schema`.
-- State call order in tool descriptions.
-- Save long lists one item at a time.
-- Include required `technicalAttributes` / `differences` arrays, or domain equivalents, even when empty.
+- State required dependencies; prescribe call order only when business correctness requires it.
+- Persist large inputs incrementally with bounded items or batches and explicit partial-result semantics.
+- Include empty arrays only when the domain contract requires them.
 - Require source evidence for important extracted values.
 - Provide a failure-reporting tool for unreadable files or incomplete parsing.
 - Return compact operation DTOs by default: business ID, status, a version when a later operation needs it, a human message, changed ids/counts, blocking diagnostics, and the next recovery action. Never return a full document, scene, IR, binary payload, or complete history from a mutation or validation tool. Expose full content only through an explicit paged/item-level read tool.

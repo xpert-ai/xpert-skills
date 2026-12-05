@@ -1,6 +1,6 @@
 # Agent, Prompt, and Tool-Owned State
 
-Read this when implementing Agent-led orchestration, repeated External Assistant delegation, task recovery, or middleware hooks that inspect business status. Confirm the orchestration mode with the existing requirements: a deterministic backend pipeline and an Agent-led workflow are different contracts. Do not silently turn the latter into a hidden state machine.
+Read this when implementing or reviewing Agent-led orchestration, repeated External Assistant delegation, task recovery, or middleware hook changes. Confirm the orchestration mode with the existing requirements: a deterministic backend pipeline and an Agent-led workflow are different contracts. Do not silently turn the latter into a hidden state machine.
 
 ## Ownership
 
@@ -11,7 +11,23 @@ Read this when implementing Agent-led orchestration, repeated External Assistant
 | Middleware hooks | Fixed role capability selection and generic runtime/protocol adaptation. No business progression or per-task completion policy. |
 | Views | Project persisted business status and execution history. Do not infer acceptance from an Agent turn ending. |
 
-Do not put business routing, automatic claiming/submission, retry counters, budget extensions, or task-ending instructions in `wrapModelCall`, `wrapToolCall`, `beforeModel`, or `beforeAgent`. Moving the same state machine between hooks is not a fix. For Agent-led workflows, let the LLM decide retries from specific errors unless an explicit product requirement imposes a limit; transport timeouts and platform resource ceilings remain separate concerns.
+Do not put business routing, automatic claiming/submission, retry counters, budget extensions, or task-ending instructions in `wrapModelCall`, `wrapToolCall`, `beforeModel`, `beforeAgent`, or `afterAgent`. Moving the same state machine between hooks is not a fix. For Agent-led workflows, let the LLM decide retries from specific errors unless an explicit product requirement imposes a limit; transport timeouts and platform resource ceilings remain separate concerns.
+
+## Required hook review
+
+- Strictly review the necessity of additions or changes involving `wrapModelCall`, `wrapToolCall`, `afterAgent`, or `beforeAgent`, including helpers they call. Require a concrete reason for using the hook instead of a tool, domain service or execution lifecycle handler.
+- Trace exceptions, side effects and shared state; verify their impact on conversation continuity, recovery and cancellation. Compilation and passing tests alone do not justify hook placement.
+- Explicitly tell the user which hooks and code locations changed, why they are necessary or misplaced, and whether to keep, move or remove the logic. Include verification evidence or gaps, even when the review finds no defect.
+
+## Operation failures and execution lifecycle
+
+- Separate resource access, operation outcome, human waiting and Agent execution state. A denied or failed operation must not by itself block the model from explaining, requesting help or finishing normally.
+- Enforce authorization, ownership and duplicate-effect protection in domain services shared by all entry points. Parse inputs at trust boundaries; recheck live authority for each operation. Reuse verified context within one attempt, not as an indefinite authorization cache.
+- Convert recognized operation failures to tool results across admission, context resolution and execution. Moving a throwing check into a tool is insufficient. Hooks may adapt these results; they must not turn resource failure into a model-call prohibition.
+- Preserve cancellation and human-wait control signals. Handle actual Agent termination through the execution lifecycle; do not swallow unclassified exceptions or failures that prevent the Agent runtime from continuing.
+- Let the Agent choose recovery from evidence. Keep uncertain side effects blocked until reconciled; a retry decision or fresh human confirmation does not establish that replay is safe.
+
+Use existing typed states and error contracts; separate meanings before adding flags or another wrapper. See [tool failure receipts](tool-contract-design.md#return-actionable-failures) and [waiting and recovery](agent-long-running-tasks.md#failure-and-recovery).
 
 ## Prefer clear contracts and live feedback over injected instructions
 
@@ -26,7 +42,7 @@ Keep the stable prompt small: the role's purpose, authority, required output and
 - Normalize reference syntax at the tool boundary, retaining source and execution authorization. Index locations should be readable directly; do not require a semantic-search round solely to exchange identifiers. Show parsed boundary text and locations so the Agent can assess the actual selection.
 - For repeated validation failures, expose input/diagnostic change indicators derived from the actual submitted files or payload. These are observations, not retry limits. A shared role Assistant needs one explicit blocker action valid for each of its responsibilities; preserve its drafts and report the real gap without accepting incomplete work.
 
-Validate these principles with observable behavior: scope-mismatched tasks cannot be dispatched or accepted; context matches current persisted state; failures identify actionable fields without accepting invalid evidence; corrected submissions preserve independent requirements. More prompt text is not acceptance evidence.
+Validate these principles with observable behavior: scope-mismatched tasks cannot be dispatched or accepted; context matches current persisted state; failures identify actionable fields without accepting invalid evidence; corrected submissions preserve independent requirements. Encode enforceable rules in types, services and tests rather than repeating them in prompts.
 
 ## Reused graphs are not invocation-local storage
 
@@ -53,5 +69,5 @@ Keep tool schemas, Prompt workflows, skill examples and published role templates
 - Interleave executions; reject another task's writable path and an obsolete execution without affecting the valid task.
 - Reconstruct the middleware and resume from persisted state; verify repeat submission is idempotent.
 - Verify source allowlists, read-only inputs and immutable accepted outputs at the actual tool/service entry point.
-- Confirm business tools return specific failures without hooks clearing tools or injecting stale task instructions.
+- Drive a rejected operation through the real tool/Agent loop: no prohibited effect occurs, the model receives the cause and can reply. Verify cancellation still stops execution and unknown outcomes cannot be replayed.
 - Test the published role schema and actual tool calls as well as source units. Report source-only verification separately from installed-plugin and Assistant-template upgrades.

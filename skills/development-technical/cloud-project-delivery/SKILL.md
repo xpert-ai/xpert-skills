@@ -203,6 +203,10 @@ delegate scoped repair with preserved evidence. Do not erase failed attempts.
 Unknown execution state requires resolving ownership and termination before
 another mutating attempt. Approval denial is not a retry instruction.
 
+Keep tool/resource failure, execution termination and business task status distinct.
+For recovery changes, verify both that the failed operation stays blocked and that
+the Agent can explain the failure; preserve real cancellation and replay protection.
+
 Task acceptance requires evidence for its current specification. The complete
 feature needs source, relevant test results, packaged artifact identity, install
 and loaded-version receipts where applicable, and real behavior in the target

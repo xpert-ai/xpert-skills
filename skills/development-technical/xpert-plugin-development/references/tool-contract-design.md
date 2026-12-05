@@ -7,16 +7,17 @@ Use these rules whenever creating or reviewing Xpert Agent middleware tools, nor
 1. [Choose the correct tool surface](#choose-the-correct-tool-surface)
 2. [Define one bounded intent](#define-one-bounded-intent)
 3. [Validate every input with a strict schema](#validate-every-input-with-a-strict-schema)
-4. [Design ChatKit titles and change summaries](#design-chatkit-titles-and-change-summaries)
-5. [Define Agent middleware tool icons](#define-agent-middleware-tool-icons)
-6. [Return allowlisted DTOs](#return-allowlisted-dtos)
-7. [Disclose data progressively](#disclose-data-progressively)
-8. [Paginate collections at the data source](#paginate-collections-at-the-data-source)
-9. [Preserve scope, authorization, and concurrency](#preserve-scope-authorization-and-concurrency)
-10. [Design revisioned draft mutations](#design-revisioned-draft-mutations)
-11. [Model long-running work as jobs](#model-long-running-work-as-jobs)
-12. [Annotate effects and visibility](#annotate-effects-and-visibility)
-13. [Test the contract](#test-the-contract)
+4. [Return actionable failures](#return-actionable-failures)
+5. [Design ChatKit titles and change summaries](#design-chatkit-titles-and-change-summaries)
+6. [Define Agent middleware tool icons](#define-agent-middleware-tool-icons)
+7. [Return allowlisted DTOs](#return-allowlisted-dtos)
+8. [Disclose data progressively](#disclose-data-progressively)
+9. [Paginate collections at the data source](#paginate-collections-at-the-data-source)
+10. [Preserve scope, authorization, and concurrency](#preserve-scope-authorization-and-concurrency)
+11. [Design revisioned draft mutations](#design-revisioned-draft-mutations)
+12. [Model long-running work as jobs](#model-long-running-work-as-jobs)
+13. [Annotate effects and visibility](#annotate-effects-and-visibility)
+14. [Test the contract](#test-the-contract)
 
 ## Choose the correct tool surface
 
@@ -60,7 +61,7 @@ Treat the tool schema as an untrusted-boundary contract, not as documentation on
 11. Accept files through the platform's runtime file descriptor or portable file-reference contract. Do not accept base64 blobs, host filesystem paths, publicized internal URLs, or caller-supplied volume scope fields.
 12. Set `verboseParsingErrors: true` on every LangChain structured tool so invalid model arguments return actionable validation details.
     Schema rejection happens before the handler. Test malformed input through the
-    real tool boundary and accept the framework's validation error contract;
+    real tool/Agent boundary and verify that the model receives the framework's validation error;
     do not require a handler-owned business-error DTO for input the handler never
     receives. Keep business errors inside the validated handler contract.
 13. Keep MCP `inputSchema` equally strict and bounded. When declaring `outputSchema`, keep it aligned with the actual `structuredContent` DTO.
@@ -89,6 +90,15 @@ export type ListClipsInput = z.infer<typeof listClipsSchema>
 ```
 
 Never weaken runtime validation to solve TypeScript generic expansion. Isolate the overloaded `tool()` type at one typed SDK boundary as described in `general.md`, while keeping the real Zod schema and inferred handler input.
+
+## Return actionable failures
+
+Follow [operation failures and execution lifecycle](agent-prompt-tool-orchestration.md#operation-failures-and-execution-lifecycle). Keep domain errors transport-neutral and map recognized failures to the tool surface's supported error result.
+
+- Preserve a stable code, specific cause, relevant evidence and available corrective actions. Distinguish no operation sent, partial effects and unknown outcomes using the existing contract.
+- A timeout proves neither access revocation nor business failure. Do not claim no effects after dispatch without evidence.
+- Preserve the tool-call identity and completed receipts; reconcile uncertain effects before replay. Never report a failed handoff as human confirmation.
+- Exclude secrets and internal payloads. Return enough context for a decision, not a prescribed retry sequence.
 
 ## Design ChatKit titles and change summaries
 
@@ -310,12 +320,13 @@ Cover at least:
 10. mutation idempotency, conflicts, audit records, and compact receipts
 11. revisioned draft behavior: guarded destructive patches, one safe service-owned rebase, duplicate `operationId` handling, stale preconditions, busy drafts, CRDT-backed Agent operations when collaboration already exists, direct server-draft overwrite when it does not, and Workbench refresh events
 12. MCP `tools/list`, annotations, visibility, `structuredContent`, output schema, and app-only access enforcement
-13. actionable LangChain parsing errors with `verboseParsingErrors: true`
+13. invalid arguments reach the model as actionable errors through the actual tool/Agent boundary; `verboseParsingErrors: true` alone is not proof
 14. localized `metadata.toolName` selection and fallback for Agent middleware tools
 15. fixed-title tools omit unnecessary `changeSummary`; dynamic summaries drive progress titles but are absent from all emitted ChatKit structured input/output details
 16. middleware `meta.icon` inheritance, explicit `metadata.toolIcon` precedence, supported icon validation, Provider icon serialization for historical events, and generic ChatKit rendering without business tool-name branches
 17. multi-Provider plugins: independent discovery, Tool membership, enable/disable, Publication mapping, and cross-organization admission/key isolation according to plugin level
 18. adding an App to an existing Tool leaves the callable Tool names unchanged; the matching `ui://` resource is published, readable with Resource scopes, and receives the existing Tool's validated DTO through the App bridge
+19. denied or timed-out operations produce no prohibited effects and still allow an Agent reply; cancellation stops execution, and partial or unknown effects are not duplicated
 
 Reject these anti-patterns during review:
 
