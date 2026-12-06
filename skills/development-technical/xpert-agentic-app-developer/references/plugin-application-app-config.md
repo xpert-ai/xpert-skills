@@ -1,5 +1,8 @@
 # Plugin Application `appConfig`
 
+For a **file-only Agent Plugin**, use `extensions.xpertai.appConfig` as described in [Applications, Projects and Pipelines](../../xpert-agent-plugin-creator/references/applications-and-projects.md). It reuses the same host setup and App views without loading a native module. Personal and organization installations are supported; newly created workspaces remain private. The native metadata and advanced provisioning recipes below apply to Native plugins, not the file-package format.
+
+
 Use this reference when a plugin should appear as a visually presented Agentic App in Xpert Explore and should support a host-governed, one-click setup flow. `appConfig` is a declarative application contribution: it links marketplace presentation metadata to one Assistant template and tells the host which dedicated Workspace and optional Knowledge bases to initialize.
 
 ## Choose the Correct Contract
@@ -36,7 +39,7 @@ XpertPlugin.meta
       -> { type: 'app', name, appConfig }
 ```
 
-The host resolves initialization only from effective loaded plugin metadata in the current request scope. A registry item, localized title, similarly named Assistant, or portable manifest by itself is not an initialization authority.
+The host resolves Native Apps from effective loaded metadata and file-package Apps from the authorized installed-package catalog. Remote registry listings, localized names and uninstalled manifests are not initialization authority. File packages must pass import validation and remain enabled in the current tenant/organization scope.
 
 Identity and linkage rules:
 
@@ -80,7 +83,7 @@ const contractReviewApp = {
         en_US: 'Organization workspace managed for Contract Review.',
         zh_Hans: '由合同审核应用管理的组织工作空间。'
       },
-      sharing: 'organization'
+      sharing: 'private'
     },
     knowledgebases: [
       {
@@ -137,7 +140,7 @@ const contractReviewApp = {
         { en_US: 'Policy compliance', zh_Hans: '制度合规检查' }
       ],
       dataScope: {
-        en_US: 'Shared only inside the current organization.',
+        en_US: 'Private application workspace within the current organization.',
         zh_Hans: '仅在当前组织内共享。'
       },
       initializationSummary: {
@@ -195,14 +198,14 @@ Keep the full declaration in source control. Generate or test duplicated portabl
 
 ### Scope and Workspace
 
-- Declare `scope: 'organization'` for an application that should initialize today. `tenant` and `personal` are stable discovery values, but the current host initializer rejects them as unsupported.
-- `workspace.mode` is currently `dedicated` and `workspace.sharing` is currently `organization`.
-- The host creates an `organization-shared` Workspace and marks `settings.system.kind` as `plugin-app` with the plugin and App names.
+- Choose `scope: 'personal'`, `'organization'`, or an ordered array of both. The first is the default. Tenant initialization remains unsupported.
+- `workspace.mode` is `dedicated`; omit `workspace.sharing` or use `private`. A legacy Native declaration of `organization` is normalized to private and grants no sharing.
+- The host creates a private Workspace and marks `settings.system.kind` as `plugin-app` with the plugin and App names.
 - The browser must never submit tenant, organization, Workspace, or target resource IDs. The server derives authority and scope from the authenticated request context.
 
 ### Knowledge Bases
 
-- Each declaration creates a standard, organization-permission Knowledge base inside the App Workspace.
+- Each declaration creates a standard Knowledge base inside the App Workspace. Personal App installations force private knowledge permissions; organization installations use the declared permission.
 - `key` is a stable machine identifier. Use `applicationTags` for exact application-owned discovery; do not use localized names as lookup keys.
 - `graphRag.enabled` controls whether the created Knowledge base starts with graph RAG enabled.
 - `embedding` and `vision` model selections are applied to the created Knowledge bases. Require them only when the declared resources and application behavior need them.
@@ -289,14 +292,14 @@ The normal user flow is:
 
 1. The loaded plugin exposes the App contribution and matching Assistant template.
 2. Explore renders the App card and detail page from trusted metadata and retrieves scoped status/preflight data.
-3. An organization administrator selects required models and applies the App to the current organization.
-4. The server claims the unique `<tenant, plugin, app, organization-scope>` installation record.
+3. An authorized member selects a supported scope and required models.
+4. The server claims the scoped installation record. Personal scope includes both organization and owner; organization scope retains a shared installation identity.
 5. The server creates or resumes the dedicated Workspace and persists its ID.
 6. The server creates or resumes each declared Knowledge base, persisting IDs after each resource.
 7. The server installs the namespaced Assistant template into that Workspace, installs its declared runtime dependencies, runs template Workspace initialization, and publishes the Assistant.
 8. The installation becomes `ready`, stores keyed resource references, and the UI opens the Assistant chat.
 
-Only organization `SUPER_ADMIN`, `ADMIN`, and `TRIAL` roles can initialize the current organization-scoped implementation. Other users may inspect presentation metadata but receive a role, organization, model, or unsupported-scope preflight reason without model IDs leaking across the boundary.
+Initialization requires organization membership and the host `APPLICATION_INSTALL` permission. Scope, service-operation authority and model visibility are checked on the server; a client-selected scope grants no additional access. Preflight returns the appropriate role, organization, model or unsupported-scope reason.
 
 Status behavior:
 

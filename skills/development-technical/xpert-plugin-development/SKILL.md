@@ -7,6 +7,10 @@ description: Develop, test, package, and securely deploy Xpert plugins, includin
 
 Keep this skill to decisions, pitfalls, and lookup pointers. Inspect current SDK types, implementations, tests, and product docs for API details; do not duplicate tutorials or field inventories here.
 
+## Choose file declarations first
+
+For Skills, Assistant templates, App catalog/setup, ordinary Project Types and file-based Project Pipelines, use [Xpert Agent Plugin Creator](../xpert-agent-plugin-creator/SKILL.md). Declare `extensions.xpertai` version 3 and reuse host capabilities. No plugin NestJS module, new entity, custom document middleware or native deployment is needed for these features. `appConfig`, `projectTypes` and `projectApps` are independent opt-in declarations. Native code remains appropriate for missing executable capabilities, custom business entities or custom views. The native implementation instructions below apply only after establishing that need.
+
 ## Working principles
 
 - Discover the plugin, platform, and documentation roots; never hardcode machine paths. Upstream plugins: `https://github.com/xpert-ai/xpert-plugins.git`.

@@ -8,7 +8,7 @@ Connectors handle authorization, renewal, revocation, and credential resolution.
 
 ## Path A: Generic MCP OAuth without provider-specific code
 
-Place declarations in `extensions["cn.xpertai"].connectors`, with keys exactly matching the corresponding `mcpServers` keys:
+Place declarations in `extensions["xpertai"].connectors`, with keys exactly matching the corresponding `mcpServers` keys:
 
 ```json
 {

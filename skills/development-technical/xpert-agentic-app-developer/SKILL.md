@@ -5,9 +5,13 @@ description: Develop custom Agentic Apps on the Xpert platform as independent pl
 
 # Xpert Agentic App Developer
 
+## Choose file declarations first
+
+For Skills, Assistant templates, App catalog/setup, ordinary Project Types and file-based Project Pipelines, use [Xpert Agent Plugin Creator](../xpert-agent-plugin-creator/SKILL.md). Declare `extensions.xpertai` version 3 and reuse host capabilities. No plugin NestJS module, new entity, custom document middleware or native deployment is needed for these features. `appConfig`, `projectTypes` and `projectApps` are independent opt-in declarations. Native code remains appropriate for missing executable capabilities, custom business entities or custom views. The native implementation instructions below apply only after establishing that need.
+
 ## Overview
 
-Use this skill to build an Xpert Agentic App as a production plugin, not as a loose prompt or a few attached tools. Treat the app as a closed loop: plugin metadata, optional marketplace `appConfig`, server module, Agent middleware tools, persistence, Workbench or extension view UI, Assistant template, governed installation, and tests.
+Use this skill to build an Xpert Agentic App as a production plugin, not as a loose prompt or a few attached tools. Compose a complete workflow from the smallest necessary pieces: file declarations, Assistant templates, existing tools and views, optional App setup, and validation. Add server modules or domain persistence only when the workflow needs a capability the host does not provide.
 
 Do not confuse **Agent middleware tools** with workflow **Agent Tool** nodes. In this workflow, "tools" means callable tools returned by Agent middleware to the agent runtime.
 

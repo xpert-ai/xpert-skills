@@ -1,4 +1,4 @@
 interface:
   display_name: "Xpert Agent Plugin Creator"
-  short_description: "Build portable Xpert Agent Plugins and workspace Connectors"
-  default_prompt: "Use $xpert-agent-plugin-creator to build an Xpert Agent Plugin with the appropriate workspace Connector and validate its package."
+  short_description: "Build file-only Agent Plugins with Apps, Projects and Skills"
+  default_prompt: "Use $xpert-agent-plugin-creator to build an Xpert Agent Plugin using existing host capabilities, templates, optional appConfig and Project Pipelines, then validate its package."

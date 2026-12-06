@@ -1,6 +1,6 @@
 ---
 name: xpert-agent-plugin-creator
-description: Build, adapt, and validate Xpert Agent Plugins with Skills, remote MCP servers, and workspace Connector dependencies. Use for Agent Plugins 1.0.0 packages, cn.xpertai extensions, MCP OAuth, or a vendor Connector required by a package. Distinguish these resource packages from native Xpert code plugins and Codex-only plugins.
+description: Build, adapt, and validate file-only Xpert Agent Plugins with Skills, Assistant templates, App catalog and initialization (appConfig), independent Project Types, Project Pipelines, remote MCP servers, and workspace Connectors. Use for Agent Plugins 1.0.0 packages and xpertai extensions without a per-plugin NestJS module. Distinguish these resource packages from native Xpert code plugins and Codex-only plugins.
 ---
 
 # Xpert Agent Plugin Creator
@@ -15,9 +15,13 @@ Treat `PLUGIN_ROOT` as the directory containing the package's root `plugin.json`
 
 | Required capability | Implementation |
 | --- | --- |
+| App catalog, private workspace and Assistant initialization | `extensions.xpertai.appConfig` references a same-package template; the host owns provisioning |
+| Assistant with packaged Skills | Version 2+ `templates`; declare Skill dependencies by package name and component key |
+| Project classification only | Version 3 `projectTypes`; no Assistant or Pipeline required |
+| File-based Project Pipeline | Version 3 `projectApps` plus ordinary Project files, the existing `project-tasks` capability and shared host adapters |
 | Skills only | Standard `plugin.json` and `skills/<name>/SKILL.md` |
 | Remote MCP without authentication | Add `mcp.json`; no Connector needed |
-| Standard MCP OAuth | Declare `cn.xpertai.connectors[serverKey].type = "mcp_oauth"`; usually no provider-specific code |
+| Standard MCP OAuth | Declare `xpertai.connectors[serverKey].type = "mcp_oauth"`; usually no provider-specific code |
 | Existing Connector supplying credentials for the target MCP | Declare `type = "existing"`; verify provider, resource, scopes, and the shared connection |
 | Custom OAuth, API Key, PAT, mail, or QR authentication | Separate native Connector, preferably using `@xpert-ai/connector-runtime` drivers |
 | Middleware or digital experts | Reference installed providers or logical expert references; administrators configure and map them |
@@ -28,9 +32,10 @@ Distinguish MCP Apps, OpenAI Apps/Connectors, standard plugin packages, and nati
 
 1. **Verify integration evidence.** Consult official provider MCP/API documentation for endpoints, transports, authentication, scopes, client registration, and account restrictions. Distinguish official packages, independently authored presets, and adapted packages; record sources and actual differences.
 2. **Build the standard package.** Read [Package format and extensions](references/package-format.md) and include only necessary components. Keep the standard manifest and fixed discovery directories; do not add NestJS entry points or installation scripts to resource-only packages.
-3. **Connect authentication when needed.** Read [Connector selection and implementation](references/connectors.md). Check whether generic MCP OAuth or an existing provider meets the requirements before writing a vendor adapter.
-4. **Validate against the target host.** When a trusted platform checkout is available, use the script below to invoke its production parser and review every diagnostic. Otherwise, validate the package structure and schemas and report host compatibility as unverified until an authorized target-host check succeeds. Follow [Validation and release](references/validation-and-release.md) for relevant packaging, permission, authorization, and live-call checks.
-5. **Deliver verifiable results.** Report package paths, sources and modifications, Connector dependencies, administrator configuration, check results, and external steps not yet verified. Mark authorization and tool calls as passed only after they actually succeed.
+3. **Compose only the needed application features.** Read [Applications, Projects and Pipelines](references/applications-and-projects.md) for templates, `appConfig`, independent Project Types, plain-file requirements, generic run context and file delivery. A native module is needed only for a missing executable host capability, never merely to register these declarations.
+4. **Connect authentication when needed.** Read [Connector selection and implementation](references/connectors.md). Check whether generic MCP OAuth or an existing provider meets the requirements before writing a vendor adapter.
+5. **Validate against the target host.** When a trusted platform checkout is available, use the script below to invoke its production parser and review every diagnostic. Otherwise, validate the package structure and schemas and report host compatibility as unverified until an authorized target-host check succeeds. Follow [Validation and release](references/validation-and-release.md) for relevant packaging, permission, authorization, and live-call checks.
+6. **Deliver verifiable results.** Report package paths, sources and modifications, Connector dependencies, administrator configuration, check results, and external steps not yet verified. Mark authorization and tool calls as passed only after they actually succeed.
 
 When a trusted Xpert checkout is available, set these variables to the actual paths of this skill, that checkout, and the user-selected plugin package:
 
@@ -46,6 +51,7 @@ The script uses the platform's installed `jiti` and parser dependencies. It neit
 
 - **Use shared workspace connections throughout.** Workspace administrators configure, authorize, and reconnect them. Users access permitted workspace resources through Assistant permissions. Do not introduce personal connection ownership, personal authorization steps, or automatic copying of legacy personal credentials.
 - Never store tokens, client secrets, or actual tenant/organization/workspace/expert IDs in distributable packages. Use logical expert references; the host manages deployment mappings and credentials.
+- Prefer existing Project file and file-operation tools, `project_start_pipeline(context)`, normal Task acceptance, and `present_files`. Let the execution agent read and revise ordinary requirements files; do not introduce a custom parser, document middleware, stage entity or per-plugin evidence collector. Keep coding defaults in the executor/template configuration, not generic Project contracts.
 - Extensions reference registered capabilities and do not dynamically load server code from the package. The host implements the generic `mcp_oauth` provider.
 - The backend validates Assistant, workspace, project, and resource permissions. UI availability is not authorization. Connector declarations must not expand scopes or bypass MCP resource checks.
 - Session resources use separate `runtimeResources` data and resolved versions. They augment the entry Agent without changing Assistant drafts or published graphs. Package updates must not silently replace existing session bindings.
@@ -58,9 +64,9 @@ These implementation entry points were checked when this skill was written. They
 
 | Codebase | Reference location and purpose |
 | --- | --- |
-| xpert | `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts` and its sibling `schemas/`: fixed discovery, schemas, and isolated diagnostics |
-| xpert | `packages/server-ai/src/agent-plugin/agent-plugin-connector.schema.ts`: Connector extension fields |
-| xpert | `packages/server-ai/src/agent-plugin/agent-plugin.service.ts`: resource bindings, expert mappings, and Connector creation |
+| xpert | `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts` and its sibling `schemas/`: fixed discovery, schemas, and isolated diagnostics |
+| xpert | `packages/server-ai/src/agent-plugin/connectors/agent-plugin-connector.schema.ts`: Connector extension fields |
+| xpert | `packages/server-ai/src/agent-plugin/packages/agent-plugin.service.ts`: resource bindings, expert mappings, and Connector creation |
 | xpert | `packages/server-ai/src/connector/`: shared authorization, credential resolution, and MCP resource checks |
 | xpert | `packages/plugin-sdk/src/lib/connector/strategy.interface.ts`: native Connector contracts |
 | `@xpert-ai/connector-runtime` | Package exports and available source: reusable drivers and their contracts |

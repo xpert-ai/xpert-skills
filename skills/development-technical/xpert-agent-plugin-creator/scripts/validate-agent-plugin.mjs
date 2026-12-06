@@ -25,9 +25,10 @@ async function main() {
   const pluginRoot = resolve(values['plugin-root'])
   const require = createRequire(join(platformRoot, 'package.json'))
   const { createJiti } = require('jiti')
-  const jiti = createJiti(import.meta.url, { fsCache: false, moduleCache: false })
+  const jiti = createJiti(import.meta.url, { fsCache: false, moduleCache: false,
+    alias: { '@xpert-ai/contracts': join(platformRoot, 'packages/contracts/src/index.ts') } })
   const { parseAgentPlugin } = await jiti.import(
-    join(platformRoot, 'packages/server-ai/src/agent-plugin/agent-plugin-parser.ts')
+    join(platformRoot, 'packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts')
   )
   const plugin = await parseAgentPlugin(pluginRoot)
   const servers = new Set(plugin.servers.map((server) => server.key))
@@ -49,6 +50,10 @@ async function main() {
     skills: plugin.skills.map((skill) => skill.key),
     mcpServers: [...servers],
     connectors,
+    templates: plugin.templates?.map((item) => item.key) ?? [],
+    appConfig: plugin.appConfig ? { scope: plugin.appConfig.scope, assistantTemplateKey: plugin.appConfig.assistantTemplateKey } : null,
+    projectTypes: plugin.extension?.projectTypes?.map((item) => item.key) ?? [],
+    projectApps: plugin.projectApps?.map(({ declaration }) => ({ key: declaration.key, stages: Object.keys(declaration.stages) })) ?? [],
     middlewares: plugin.extension?.middlewares?.map((item) => item.key) ?? [],
     experts: plugin.extension?.experts?.map((item) => item.reference) ?? [],
     diagnostics,
