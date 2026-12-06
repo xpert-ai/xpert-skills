@@ -46,6 +46,15 @@ decision or authority that materially prevents progress.
 
 ## Prepare discoverable context
 
+Choose task and Pipeline boundaries for different authority/runtime, useful
+parallelism, reusable outputs or meaningful isolated retries. Research, planning,
+implementation and self-checks may stay in one cohesive execution. A checklist or
+file does not need its own task. Reuse one independent final review; do not add a
+second Pipeline review of the same candidate or review the reviewer. Keep full
+evidence in files and coordination replies short. For subjective checks unavailable
+to the runtime, preserve the candidate and ask the user before deciding rework;
+reuse saved answers on resume and distinguish acceptance from improvement notes.
+
 Read relevant selected skills using the advertised skill tools. In a Project,
 call `list_skills` before delegation, use `search_skill_repository` to find
 missing program-specific knowledge in the authorized catalog, then install it with

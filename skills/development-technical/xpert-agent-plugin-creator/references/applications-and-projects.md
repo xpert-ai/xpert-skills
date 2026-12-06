@@ -122,15 +122,15 @@ Keep all referenced files inside the package. `document.json` is authoring guida
 { "schemaVersion": 1, "title": "Requirements", "directory": "briefs", "template": "skills/research/assets/brief.md" }
 ```
 
-The `directory` and `template` are optional. There is no machine-parsed requirements schema, freeze/approval state, custom document registration or separate snapshot entity. Use an ordinary Markdown/text Project file; the executor reads it directly and reconciles changes.
+The `directory` and `template` are optional. There is no machine-parsed requirements schema, document-embedded approval state, custom document registration or separate snapshot entity. Optional approval belongs to the Pipeline. Use an ordinary Markdown/text Project file; the executor reads it directly and reconciles changes.
 
 Build the Pipeline configuration with the host's existing configuration/form schemas. Reuse a target-version example, such as `agent-plugins/release-video/xpertai` when available. Preserve these current adapter rules:
 
-- Platform execution, linear work stages followed by a terminal node; more complex graphs need explicit host support.
+- Platform execution with sequential work stages and optional human approval gates. An approved branch continues work; rework/cancelled branches end at terminals. Other graph patterns need explicit host support.
 - `subjectResolverRef: platform.document-subject@1` accepts generic run context; the historical adapter name does not imply document parsing.
 - First stage: `operationRef: platform.file-stage-start@1`. Later stages: `platform.file-stage@1`.
 - Each work node: `completionRef: platform.file-stage-completion@1`, input `requirement: { from: subject }`, output port `result: platform.file-stage-evidence-schema@1`.
-- Later stages also bind `previous: { from: node_output, nodeKey: <immediate-predecessor>, port: result }`.
+- Later stages also bind `previous: { from: node_output, nodeKey: <previous-work-node>, port: result }`.
 - Each work-node key matches a `stages` key, and uses an Assistant executor slot. Form `assistantSlots` expose those slots. Keep `templateRef` and template version consistent.
 - Template Project Type, Pipeline Project Type and Project App must match: `applicationKey: agent-plugin/<package-name>:<project-app-key>` and the declared `projectTypeKey`.
 - The entry Assistant uses `team.options.workspaceScope` with `mode: project-required`, `onMissing: create` and that Project Type. Include the existing `project-tasks` middleware and a same-package dependency on the declared Skill. Reuse existing file, question and delivery tools rather than adding document or Pipeline middleware.
@@ -144,11 +144,49 @@ Collect missing choices through the Assistant's question capability; put common 
 { "requirementsPath": "briefs/product-intro.md", "audience": "first-time users" }
 ```
 
-This is an example **context value**, not a fixed tool schema or a required `objectKey` contract. The executor receives run context, instructions and ordinary current Project paths. Start research as a real first Pipeline stage; do not dispatch a separate preliminary task just because a source SHA is not yet known.
+This is an example **context value**, not a fixed tool schema or a required `objectKey` contract. The executor receives run context, instructions and ordinary current Project paths. Keep research inside the Pipeline: include it in planning when approval is required, or in the single production node otherwise. Do not dispatch a preliminary task just because a source SHA is not yet known.
 
 The host supplies output paths `.agent-project/runs/<runId>/<stageKey>/<fileName>` and normal summary tasks. Reuse these tasks, implementation/review children and ordinary task acceptance. Declared files must appear as accepted task artifacts; shared completion automatically uses that receipt to advance the Pipeline. `requireExecutionReview` defaults to false; enable it only for stages that need an independent execution review. No custom submission tool or extra acceptance questionnaire is needed.
 
 Deliver results through existing file operations/Artifacts and `present_files` resource cards with open/download actions. CLI/tool execution success alone does not mean the user's requested result exists. For cloud production, let the execution agent solve dependencies, credentials and production details inside its authorized environment. Keep platform instructions focused on the requirement and deliverables.
+
+## Human approval before downstream work
+
+When the user requires approval of a concrete proposal, use two work nodes with a `human_gate` between them. Keep reviewable plans as ordinary files; the gate uses the existing Pipeline decision and attention UI. Do not add a document approval middleware, a polling Assistant or a second stage entity.
+
+```json
+{
+  "key": "approve_plan", "kind": "human_gate",
+  "stageKey": "approval", "laneKey": "approver",
+  "policyRef": "platform.file-stage-approval@1",
+  "candidateRoleKey": "approver",
+  "outcomes": ["approved", "rework", "cancelled"],
+  "outcomeLabels": {"approved": "Approve and produce", "rework": "Request changes", "cancelled": "Cancel"},
+  "inputBindings": {"previous": {"from": "node_output", "nodeKey": "plan", "port": "result"}}
+}
+```
+
+Declare the template's `approval` stage and a human `approver` role and lane. In `binding.roleBindings`, use `approver: {kind: "human", selectionKey: "project-approver", approval: {projectRoles: ["owner"]}}`; selected users/groups must still have owner, manager or editor access to the Project. Declare host feature `pipeline.approval_assignments: 1`. Do not include the gate in the app's work `stages` declarations or give it file output ports. The downstream work binds `previous` to the upstream work (`plan.result`), while the gate controls when it can dispatch.
+
+Connect `plan → approve_plan`, then `approved → produce`, `rework → rework`, `cancelled → cancelled`; the last two nodes are terminals with matching outcomes and the default complete disposition. Include those outcomes in `roundPolicy.terminalOutcomes`. Use the released host adapter above; do not emulate approval with a chat response or self-acceptance. The decision service rechecks live membership and the current gate version and saves the upstream file evidence with its decision. Waiting creates no running CLI or model polling. Omit `runTimeoutMinutes` when human response has no agreed deadline.
+
+A request for changes ends the run and preserves its plan and human decision. Update ordinary files and deliberately start a new run with a fresh `requestId`; reference previous output paths so the Agent can reuse research. `nextRound` is for a changed source identity; editing bytes at the same file path does not change generic startup context. Do not add file freezing or content hashing just to support proposal edits. Technical retries within a work stage remain in the existing task.
+
+## Choose execution boundaries
+
+A work node is a durable dispatch/recovery boundary, not every step an Agent performs. Start cohesive work with one work node. Research, writing, dependency setup, rendering and deterministic self-checks can remain internal activities of the same execution. Use task progress or files to expose progress without creating another model session.
+
+Split only for a concrete benefit: different authority/owner/runtime; useful parallel work; a reusable output with valuable independent retries; an expensive downstream operation that requires prior user approval; or a genuinely independent final inspection. Describe the benefit before adding the node. A new file, Skill reference, checklist, or display label alone is insufficient. A long execution alone does not justify splitting if the runtime already supports durable continuation.
+
+For a short video, a suitable default is one production work node whose implementation researches, scripts and renders, followed by one existing independent review subtask. Enable `requireExecutionReview` on that node when needed. Do not also add a Pipeline review work node that repeats the same checks, and do not require review of the reviewer. When the user requires script approval, use plan → human_gate → produce as described above. Only produce needs independent execution review by default; the human reviews the intermediate plan. Verify the deployed host supports platform.file-stage-approval@1.
+
+Keep requirements and full evidence in ordinary Project files; send concise outcomes and paths between coordinator and executor. The executor owns technical discovery and bounded repair. On revisions, preserve valid media and review unaffected evidence by reference; inspect the changed scope rather than recreating everything.
+
+Waiting for subjective feedback is not failure. Use the Assistant's question capability and resume from its saved answer; do not poll or redispatch production while waiting. Distinguish confirmed defects, unverified checks and optional preferences. Missing audio input or uncertain ASR is a reason to ask, not to force re-synthesis. Record explicit acceptance plus improvement remarks without inventing a mandatory repair.
+
+Resume and technical retry are different operations. Resume preserves the responsible conversation; a retry may create a new operation, conversation and summary task. Do not assume existing files or shared Project membership transfer a previous task's decision authority. Verify the bound task and caller before closing a recovered run. Preserve accepted files and decisions, and report any remaining historical-run reconciliation separately from delivery rather than silently rerendering or claiming the Pipeline completed.
+
+Measure actual coordinator model calls, input/output tokens, CLI implementation/review/retry counts and elapsed time. Token totals are not billing amounts, and host model usage does not include CLI usage unless explicitly attributed. Split when reduced rework/context or parallelism outweighs repeated setup, handoffs and review; do not prescribe a universal node count. Keep package updates separate from historical runs and use normal version/install controls.
 
 ## Validate and install
 
