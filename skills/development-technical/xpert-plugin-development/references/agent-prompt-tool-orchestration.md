@@ -13,6 +13,12 @@ Read this when implementing or reviewing Agent-led orchestration, repeated Exter
 
 Do not put business routing, automatic claiming/submission, retry counters, budget extensions, or task-ending instructions in `wrapModelCall`, `wrapToolCall`, `beforeModel`, `beforeAgent`, or `afterAgent`. Moving the same state machine between hooks is not a fix. For Agent-led workflows, let the LLM decide retries from specific errors unless an explicit product requirement imposes a limit; transport timeouts and platform resource ceilings remain separate concerns.
 
+## Read-only discovery
+
+**Avoid Exceptions for Control Flow.** Give the Agent a bounded summary of the current authorized scope and one read-only entry point for domain state. Represent expected conditions such as missing setup, pending confirmation, an empty list or work not yet started as successful structured observations. Include a stable status, nullable or empty data and an applicable next action. Discovery must never create resources, launch work or require probing several failing tools.
+
+Refresh scope when a conversation resumes or its binding changes. Treat names as data and enforce access at the service boundary. Preserve failures for denied access, invalid or stale bindings, malformed input and failed dependencies. Test empty, newly confirmed and active states, a rejected write before confirmation and a real read failure.
+
 ## Required hook review
 
 - Strictly review the necessity of additions or changes involving `wrapModelCall`, `wrapToolCall`, `afterAgent`, or `beforeAgent`, including helpers they call. Require a concrete reason for using the hook instead of a tool, domain service or execution lifecycle handler.
