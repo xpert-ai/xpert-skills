@@ -21,6 +21,17 @@ This skill owns platform checkout, local configuration materialization, infrastr
 - Use `xpert-assistant-dsl-builder` for Assistant template installation, update, publication, and runtime acceptance.
 - Use `xpert-agentic-app-developer` and its [Project Pipelines reference](../xpert-agentic-app-developer/references/project-pipelines.md) for App integration with platform pipelines, domain adapters, approvals, historical rounds, and business workspace navigation.
 
+## Local Desktop verification
+
+When the selected platform is tested through the local Xpert Desktop development app, keep these checks within the same environment workflow.
+
+- Read API and Cloud ports from the selected checkout's `.env`, launch scripts and environment receipt. API `3000` and Web `4200` are common defaults, not fixed values.
+- Use an isolated Desktop profile and the repository's approved local-login helper. Keep proxy bypasses and URL overrides scoped to the affected process.
+- Verify API readiness, Cloud and ChatKit reachability, source provenance and Desktop foreground state separately. A healthy port or Electron process does not prove the corresponding UI layer works.
+- Treat authentication, organization selection, workspace access and ChatKit session loading as separate acceptance layers. Correct organization context before interpreting a workspace `403` as a permission failure.
+- For a blank ChatKit frame, inspect URL and listener ownership, host or address-family mismatch, proxy routing and CORS before restarting unrelated services.
+- Preserve dirty worktrees, local data and credentials. Do not modify `plugin-sdk` or `contracts` for a local Desktop startup issue.
+
 ## Environment Modes
 
 | Mode | Use when | Plugin-development consequence |
