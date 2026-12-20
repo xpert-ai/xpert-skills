@@ -102,36 +102,31 @@ Follow [operation failures and execution lifecycle](agent-prompt-tool-orchestrat
 
 ## Design ChatKit titles and change summaries
 
-Apply these rules to Xpert-native LangChain Agent middleware tools. Standard MCP tools use their MCP annotations and `_meta` contracts instead; do not copy `metadata.toolName` into MCP metadata unless an explicit Xpert adapter supports it.
+Apply these rules to Xpert-native Agent middleware tools. Standard MCP tools retain their MCP annotations and `_meta` contracts.
 
-1. Give every model-visible Agent middleware tool a stable default display title through localized `metadata.toolName`, normally `{ en_US, zh_Hans }`. Keep `name` as the stable, non-localized machine identifier used for model selection, event filtering, logs, and the event `tool` field.
-2. Treat `metadata.toolName` as the default ChatKit title. Resolve it using the current normalized locale, then fall back to another supported locale and finally the stable tool name. Do not make tool execution correctness depend on localized display text.
-3. Add a bounded `changeSummary` only when a user-visible mutation needs a runtime-specific business description that the fixed title cannot express, such as the affected document, version, or decision. Omit it for reads and deterministic actions whose meaning is already clear from `metadata.toolName`; do not create unnecessary prose work for the model.
-4. When `changeSummary` is present, middleware may use the resolved value as the `ON_TOOL_MESSAGE` title and message for `running`, `success`, and `fail`. Event delivery remains observational and must not fail or roll back the business operation.
-5. Before emitting or forwarding a tool event to ChatKit, recursively remove `changeSummary` from structured `input`, `output`, arguments, nested values, and JSON previews. It is progress/audit context, not a user-facing input field. Preserve the stable tool name, target business identifiers, status, and compact mutation receipt.
-6. Keep custom event and automatic `on_tool_start` behavior aligned: both must show the localized fixed title when no dynamic summary is needed, and neither may expose `changeSummary` in expandable structured details.
+1. Keep `name` as the stable machine key. For **every** model-visible tool in each role, including reads, calculators and selectors, supply localized `metadata.toolName` and a matching `metadata.toolDisplay` with `tool` equal to that key and a localized `title` resolver. Include at least `zh_Hans` and `en_US`. A middleware label, tool description or translated prompt alone cannot label the execution row.
+2. Use a short verb and object. For a mixed tool, map supported public operations to localized titles and let the localized default apply when input is missing, invalid or withheld. Never interpolate model text, identifiers, arguments, secrets or customer data into titles. Xpert gives the resolved action title priority over the localized tool name. For automatic start events an eligible sanitized summary can supply a fallback ahead of the machine key. A public presentation policy can suppress this fallback. A summary need not appear beside the title.
+3. Require a bounded `changeSummary` for **every business write**, including deterministic saves, submits, workflow starts and deletes. Describe the intended change in the user's language without claiming success, disclosing sensitive details or including internal identifiers. Validate a nonblank single line before effects. Omit the field on reads, calculations and selections. For a shared read/write schema describe the condition, require it on writes and reject it on reads at the tool boundary. Return an actionable error indicating no action was taken.
+4. Destructure the summary before calling the domain service. Keep it out of business DTOs, authorization decisions, idempotency keys, content hashes and receipts. Use the platform's automatic event path. Keep any necessary custom progress events consistent and remove the field recursively from visible arguments, outputs, errors and previews. Event delivery failures must not roll back a committed write.
+5. Test actual middleware registrations for every role and operation in both locales. Check the stable key, the localized default and action title, missing or invalid summaries, read-only inputs, redacted details and retries with changed wording. Verify a fresh ChatKit execution on the deployed host and confirm that it displays a localized title without exposing raw summary fields. A schema snapshot alone cannot prove the rendered result.
 
 ```ts
+const name = 'contract_upsert_header'
+const title = { en_US: 'Save contract header', zh_Hans: '保存合同抬头' }
+const toolDisplay: ToolDisplayDeclaration = { tool: name, title: () => title }
+const changeSummary = z.string().trim().min(1).max(160).regex(/^[^\r\n]+$/)
+  .describe('Summarize the intended change in the user’s language. Omit sensitive data, IDs and success claims.')
+
 const saveContractHeaderTool = tool(
-  async (input) => {
-    const contract = await service.upsertContractHeader(input)
-    return JSON.stringify({
-      contractId: contract.id,
-      status: contract.status,
-      message: 'Contract header was saved.'
-    })
+  async ({ changeSummary: _summary, ...header }) => {
+    const contract = await service.upsertContractHeader(header)
+    return JSON.stringify({ status: contract.status })
   },
   {
-    name: 'contract_upsert_header',
+    name,
     description: 'Create or reset the parsed contract header.',
-    schema: contractHeaderSchema,
-    verboseParsingErrors: true,
-    metadata: {
-      toolName: {
-        en_US: 'Save contract header',
-        zh_Hans: '保存合同抬头'
-      }
-    }
+    schema: contractHeaderSchema.extend({ changeSummary }).strict(),
+    metadata: { toolName: title, toolDisplay }
   }
 )
 ```
@@ -144,7 +139,7 @@ Apply this contract to Xpert-native Agent middleware tools and their ChatKit exe
 2. Let the host copy `meta.icon` into each runtime tool as the reserved `metadata.middlewareIcon` fallback. Plugin and middleware authors must not set `middlewareIcon` themselves.
 3. Add `metadata.toolIcon` only when one tool's action is meaningfully different from the middleware family. Do not repeat the same default icon on every tool.
 4. Preserve this resolution order everywhere: explicit `metadata.toolIcon` -> host-inherited `metadata.middlewareIcon` from `meta.icon` -> Toolset/Provider/type fallback -> generic fallback. A specific tool override must never be replaced by the middleware default.
-5. Keep title and icon independent. `metadata.toolName` controls the localized title; `toolIcon` and `meta.icon` control visual identity. Never infer one from the other.
+5. Keep title and icon independent. `metadata.toolDisplay.title` and `metadata.toolName` control the localized title; `toolIcon` and `meta.icon` control visual identity. Never infer one from the other.
 6. Accept only valid platform icon definitions: `type` is `svg`, `image`, `font`, `emoji`, or `lottie`; `value` is non-empty; optional `color` and `alt` are strings; optional `size` is finite, positive, and at most 64. Prefer a small static SVG for monochrome tool icons.
 7. Treat inline SVG as trusted static code owned by the plugin or platform. Do not derive it from model output or user content, and do not include scripts, event handlers, `foreignObject`, external resources, credentials, or tenant-specific data. Image icons must use stable governed assets, not expiring grants or private URLs.
 8. Keep ChatKit generic. Never add `if (toolName === '...')` icon branches or import business icons into shared tool-row components. New execution events should carry the resolved icon directly; historical events may resolve the middleware icon through their Toolset/Provider identity.
@@ -154,6 +149,9 @@ const VIEW_SOURCE_ICON = {
   type: 'svg',
   value: '<svg viewBox="0 0 24 24" aria-hidden="true">...</svg>'
 } as const
+
+const viewTitle = { en_US: 'View source', zh_Hans: '查看来源' }
+const approveTitle = { en_US: 'Approve source', zh_Hans: '确认来源' }
 
 class SourceInspectionMiddleware implements IAgentMiddlewareStrategy<Options> {
   readonly meta: TAgentMiddlewareMeta = {
@@ -172,16 +170,18 @@ class SourceInspectionMiddleware implements IAgentMiddlewareStrategy<Options> {
           schema: viewSourceSchema,
           verboseParsingErrors: true,
           metadata: {
-            toolName: { en_US: 'View source', zh_Hans: '查看来源' }
+            toolName: viewTitle,
+            toolDisplay: { tool: 'source_view', title: () => viewTitle }
           }
         }),
-        tool(approveSource, {
+        tool(({ changeSummary: _summary, ...input }) => approveSource(input), {
           name: 'source_approve',
           description: 'Approve one reviewed source.',
-          schema: approveSourceSchema,
+          schema: approveSourceSchema.extend({ changeSummary }).strict(),
           verboseParsingErrors: true,
           metadata: {
-            toolName: { en_US: 'Approve source', zh_Hans: '确认来源' },
+            toolName: approveTitle,
+            toolDisplay: { tool: 'source_approve', title: () => approveTitle },
             toolIcon: { type: 'emoji', value: '✅', alt: 'Approved source' }
           }
         })
@@ -277,7 +277,7 @@ Use this pattern when concurrent edits to a draft, semantic model, configuration
 
 1. Let the Agent express intent while the service owns revision, concurrency, validation, and persistence. Prefer high-level intent tools such as `add_measure`, `configure_relationship`, or `update_step` over model-authored whole-document saves.
 2. Expose a small workflow: `get_*_context` for current revision, object indexes, counts, validation summary, and busy state; `get_*_schema` or `get_*_capabilities` before referencing new fields/actions; narrow intent mutation tools for common changes; raw patch only as a fallback for unsupported edits.
-3. Identify the target with `targetId`. A replayable edit can carry an `operationId`. Add bounded `changeSummary` only when the mutation needs a runtime-specific display description, following [Design ChatKit titles and change summaries](#design-chatkit-titles-and-change-summaries). Resolve omitted current target IDs only from trusted Workbench/runtime state.
+3. Identify the target with `targetId`. A replayable edit can carry an `operationId`. Require a bounded `changeSummary` on every write, following [Design ChatKit titles and change summaries](#design-chatkit-titles-and-change-summaries). Resolve omitted current target IDs only from trusted Workbench/runtime state.
 4. For a save based on an earlier read, require its `expectedRevision` or equivalent token and compare it at persistence. A current-draft intent may carry `baseRevision` for planning or audit when the service can apply the intent to current content.
 5. Make `operationId` idempotent. Store the compact mutation receipt for the last or relevant operation IDs; if the same operation is retried, return the stored receipt instead of applying the change again.
 6. Apply the mutation as the smallest deterministic delta. Avoid replacing the full draft when the intent only adds or updates one field, item, relationship, or visibility flag.
@@ -285,7 +285,7 @@ Use this pattern when concurrent edits to a draft, semantic model, configuration
 8. For a server-owned draft, validate the delta and persist with compare-and-swap against the version used to compute it. Return the resulting revision, changed paths or object IDs, operation count, and validation summary. Use stable codes for conflicts and busy drafts.
 9. Only a current-draft intent with a guarded, idempotent delta scoped to a small change permits one service-owned rebase. Report a successful rebase with `rebasedFromRevision` or an equivalent receipt field. A failed exact-version check returns a conflict. Do not let the Agent loop indefinitely; after a failed precondition or busy draft, reread context and decide whether the edit still applies before retrying at most once.
 10. Choose the draft write strategy by the plugin's existing collaboration substrate. If the plugin already implements Yjs/CRDT collaborative editing, represent Agent changes through the same collaboration protocol: presence/focus, CRDT operations, remote-change merge, materialization, and existing conflict policy. If the plugin does not already use Yjs/CRDT, use the simplest server-draft strategy: let Agent mutations write the authoritative server draft directly and supersede browser-local or autosave drafts without checking whether the frontend has saved. Do not add locks, leases, or unsaved-draft gates solely for Agent edits. Use guarded deltas, compare-and-swap, validation, and compact receipts for server-draft edits. Report a failed version or field precondition as a conflict. Keep busy, authorization, and validation errors distinguishable.
-11. Emit running/success/fail events for every user-visible mutation that has `changeSummary`; otherwise use the localized fixed tool title. Strip `changeSummary` from ChatKit-visible structured details. Serialize writes per target resource when multiple tool calls can mutate the same draft, and let the Workbench refresh only after mutation success.
+11. Use the localized action title for progress and outcome events. Strip `changeSummary` from ChatKit-visible structured details. Serialize writes per target resource when multiple tool calls can mutate the same draft, and let the Workbench refresh only after mutation success.
 12. Keep mutation results compact. Return receipts and diagnostics, not the full draft. Provide explicit read tools for a refreshed summary, item details, or paged content.
 
 ## Model long-running work as jobs
@@ -322,7 +322,7 @@ Cover at least:
 12. MCP `tools/list`, annotations, visibility, `structuredContent`, output schema, and app-only access enforcement
 13. invalid arguments reach the model as actionable errors through the actual tool/Agent boundary; `verboseParsingErrors: true` alone is not proof
 14. localized `metadata.toolName` selection and fallback for Agent middleware tools
-15. fixed-title tools omit unnecessary `changeSummary`; dynamic summaries drive progress titles but are absent from all emitted ChatKit structured input/output details
+15. every tool has localized default and action titles, every business write requires `changeSummary`, and no summary field reaches public structured details or changes retry identity
 16. middleware `meta.icon` inheritance, explicit `metadata.toolIcon` precedence, supported icon validation, Provider icon serialization for historical events, and generic ChatKit rendering without business tool-name branches
 17. multi-Provider plugins: independent discovery, Tool membership, enable/disable, Publication mapping, and cross-organization admission/key isolation according to plugin level
 18. adding an App to an existing Tool leaves the callable Tool names unchanged; the matching `ui://` resource is published, readable with Resource scopes, and receives the existing Tool's validated DTO through the App bridge

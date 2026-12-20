@@ -91,7 +91,7 @@ Apply these rules:
 - Keep one semantic item in `item`; reject arrays on single-item tools.
 - For edits derived from an earlier read, require the version of the content read. Independent appends can share a target without sharing a revision precondition.
 - Make `idempotencyKey` stable for the intended mutation, not regenerated on retry.
-- Keep `changeSummary` concise and user-visible for progress/audit events.
+- Require a concise `changeSummary` on each write. Keep it out of business payloads, retry identity and public structured details. Follow the [ChatKit display rules](tool-contract-design.md#design-chatkit-titles-and-change-summaries).
 - Use explicit optional transition flags only when the transition is coupled to the same transaction.
 
 Separate tool schemas from persistence entities. Map the validated input into a domain command; never accept ORM rows or arbitrary JSON patches as the normal path.
@@ -145,7 +145,7 @@ Return only what the Agent needs to continue:
 
 Do not return the full aggregate, complete input document, all related records, complete history, large derived data, or raw upstream payloads from mutation tools. Provide paged list and exact item or detail reads separately.
 
-Emit progress events after commit. Use the stable tool name and bounded `changeSummary`; event-delivery failure must not roll back the business transaction.
+Emit progress events after commit. Use the stable tool key and localized action title. Event delivery failure must not roll back the business transaction.
 
 ## Use jobs for true bulk work
 
