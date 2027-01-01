@@ -49,6 +49,7 @@ For a new plugin package, follow [Plugin Package Contract](references/plugin-pac
 | Task | Reference |
 | --- | --- |
 | Platform Project Pipelines: domain adapters, approvals, rounds, execution history, and business navigation | [Project Pipelines](../xpert-agentic-app-developer/references/project-pipelines.md), using `xpert-agentic-app-developer`; reuse platform dispatch and the Project Tasks View |
+| Same-App Project switching inside a Workbench View | [Cross-Project App Project Selector](../xpert-agentic-app-developer/references/cross-project-app-project-selector.md), using `xpert-agentic-app-developer`; keep `listReadable` directory access separate from Project-scoped writes |
 | Scaffolding, metadata, packaging, local deployment, credentials | [general.md](references/general.md) |
 | New plugin package layout, Strict v2 manifest, Legacy v1 compatibility and archive checks | [Plugin Package Contract](references/plugin-package-contract.md) |
 | New decorated tool plugin with a prepared local platform | [Tool plugin starter](references/tool-plugin-starter.md): generator, typed registration and isolated archive checks; business logic stays unimplemented |
