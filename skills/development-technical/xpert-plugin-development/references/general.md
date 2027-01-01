@@ -140,10 +140,11 @@ Validate before deployment:
 5. Verify controller routes and every process-global or persisted provider, view, queue, registry, cache, and artifact key contain the namespace through the shared helper.
 6. Rebuild the package and confirm the emitted entrypoint still contains the explicit level and namespace declarations.
 
-Required build outputs:
+Build output and deployable package output are separate concerns:
 
-1. `dist/index.js`
-2. any runtime assets required by the plugin
+1. The source build may emit `dist/index.js` or another package-specific intermediate output.
+2. A new plugin's deployable package must follow the Strict v2 root contract in [Plugin Package Contract](plugin-package-contract.md), including `index.cjs.js`, `index.esm.js`, `index.d.ts` and `package.json`.
+3. Include any additional runtime assets required by the plugin.
 
 Important package fields:
 
